@@ -21,16 +21,20 @@ data Operator = Equal | NotEqual | Less | Greater
 data Cond = Compare String Operator Value
   deriving (Show, Eq)
 data SQLCommand = Create String Schema -- \| Drop String | Insert String
+  deriving (Show, Eq)
 
-db :: Database
-db = Map.empty
+emptyDB :: Database
+emptyDB = Map.empty
 
-createTable :: SQLCommand -> Database -> (Database, String)
-createTable cmd db = case cmd of
-  Create name schema ->
+createTable :: String -> Schema -> Database -> (Database, String)
+createTable name schema db =
     if Map.member name db
       then (db, "FAILED, table with given name already exists")
       else
-        let row = Map.empty
-            table = (schema, [Map.empty])
+      let table = (schema, [])
          in (Map.insert name table db, "DONE, new table " ++ name ++ " created")
+
+applyCommand :: SQLCommand -> Database -> (Database, String)
+applyCommand cmd db = case cmd of
+  Create name schema -> createTable name schema db
+
