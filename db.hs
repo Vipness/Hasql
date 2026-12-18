@@ -1,3 +1,4 @@
+import Data.List
 import Data.Map (Map)
 import Data.Map qualified as Map
 
@@ -27,13 +28,21 @@ data SQLCommand = Create String Schema | Drop String
 emptyDB :: Database
 emptyDB = Map.empty
 
+validSchema :: Schema -> Bool
+validSchema sc =
+  let noDupl = nubBy (\(colA, _) (colB, _) -> colA == colB) sc
+   in length sc == length noDupl
+
 createTable :: String -> Schema -> Database -> (Database, String)
 createTable name schema db =
   if Map.member name db
     then (db, "FAILED, table with given name already exists")
     else
+      if validSchema schema
+        then
       let table = (schema, [])
        in (Map.insert name table db, "DONE, new table " ++ name ++ " created")
+        else (db, "FAILED, given schema is not valid")
 
 dropTable :: String -> Database -> (Database, String)
 dropTable name db =
