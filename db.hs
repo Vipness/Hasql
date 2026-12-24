@@ -22,6 +22,19 @@ data Operator = Equal | NotEqual | Less | Greater
 data Cond = Compare String Operator Value
   deriving (Show, Eq)
 
+-- applyOperator :: Operator -> Value -> Value -> Bool
+-- applyOperator op a b = case op of
+--   Equal -> a == b
+--   NotEqual -> a /= b
+--   Less -> a < b
+--   Greater -> a > b
+
+-- evalCondition :: Cond -> Row -> Bool
+-- evalCondition cond row = case cond of
+--   Compare name op val -> case Map.lookup name row of
+--     Nothing -> False
+--     Just a -> applyOperator op a val
+
 data SQLCommand = Create String Schema | Drop String | Insert String [Value]
   deriving (Show, Eq)
 
@@ -29,9 +42,9 @@ emptyDB :: Database
 emptyDB = Map.empty
 
 validSchema :: Schema -> Bool
-validSchema sc =
-  let noDupl = nubBy (\(colA, _) (colB, _) -> colA == colB) sc
-   in length sc == length noDupl
+validSchema schema =
+  let noDupl = nubBy (\(colA, _) (colB, _) -> colA == colB) schema
+   in length schema == length noDupl && not (null schema)
 
 createTable :: String -> Schema -> Database -> (Database, String)
 createTable name schema db =
