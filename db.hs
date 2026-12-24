@@ -22,7 +22,7 @@ data Operator = Equal | NotEqual | Less | Greater
 data Cond = Compare String Operator Value
   deriving (Show, Eq)
 
-data SQLCommand = Create String Schema | Drop String
+data SQLCommand = Create String Schema | Drop String | Insert String [Value]
   deriving (Show, Eq)
 
 emptyDB :: Database
@@ -40,8 +40,8 @@ createTable name schema db =
     else
       if validSchema schema
         then
-      let table = (schema, [])
-       in (Map.insert name table db, "DONE, new table " ++ name ++ " created")
+          let table = (schema, [])
+           in (Map.insert name table db, "DONE, new table " ++ name ++ " created")
         else (db, "FAILED, given schema is not valid")
 
 dropTable :: String -> Database -> (Database, String)
@@ -50,7 +50,29 @@ dropTable name db =
     then (Map.delete name db, "DONE, table " ++ name ++ " dropped")
     else (db, "FAILED, table with given name is not in database")
 
+valueFits :: Value -> ColumnType -> Bool
+valueFits val colType = case val of
+  Varchar _ | colType == VarcharT -> True
+  Number _ | colType == NumberT -> True
+  Boolean _ | colType == BooleanT -> True
+  _ -> False
+
+insertTable :: String -> [Value] -> Database -> (Database, String)
+insertTable name values db = case Map.lookup name db of
+  Just (schema, rows) ->
+    if length values == length schema
+      then
+        if and (zipWith valueFits values (map snd schema))
+          then
+            let newRow = Map.fromList (zip (map fst schema) values)
+                newTable = (schema, rows ++ [newRow])
+             in (Map.insert name newTable db, "DONE, values inserted into " ++ name)
+          else (db, "FAILED, values don't match with their supposed types")
+      else (db, "FAILED, number of values does not match number of columns")
+  Nothing -> (db, "FAILED, table with given name is not in database")
+
 applyCommand :: SQLCommand -> Database -> (Database, String)
 applyCommand cmd db = case cmd of
   Create name schema -> createTable name schema db
   Drop name -> dropTable name db
+  Insert name values -> insertTable name values db
