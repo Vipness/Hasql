@@ -22,20 +22,7 @@ data Operator = Equal | NotEqual | Less | Greater
 data Cond = Compare String Operator Value
   deriving (Show, Eq)
 
--- applyOperator :: Operator -> Value -> Value -> Bool
--- applyOperator op a b = case op of
---   Equal -> a == b
---   NotEqual -> a /= b
---   Less -> a < b
---   Greater -> a > b
-
--- evalCondition :: Cond -> Row -> Bool
--- evalCondition cond row = case cond of
---   Compare name op val -> case Map.lookup name row of
---     Nothing -> False
---     Just a -> applyOperator op a val
-
-data SQLCommand = Create String Schema | Drop String | Insert String [Value]
+data SQLCommand = Create String Schema | Drop String | Insert String [Value] | Select String (Maybe Cond)
   deriving (Show, Eq)
 
 emptyDB :: Database
@@ -84,8 +71,49 @@ insertTable name values db = case Map.lookup name db of
       else (db, "FAILED, number of values does not match number of columns")
   Nothing -> (db, "FAILED, table with given name is not in database")
 
+applyOperator :: Operator -> Value -> Value -> Bool
+applyOperator op a b = case op of
+  Equal -> a == b
+  NotEqual -> a /= b
+  Less -> a < b
+  Greater -> a > b
+
+evalCondition :: Maybe Cond -> Row -> Bool
+evalCondition cond row = case cond of
+  Just (Compare name op val) -> case Map.lookup name row of
+    Just a -> applyOperator op a val
+    Nothing -> False
+  Nothing -> True
+
+showValue :: Value -> String
+showValue val = case val of
+  Varchar x -> x
+  Number x -> show x
+  Boolean x -> show x
+
+showRow :: Schema -> Row -> String
+showRow schema r =
+  let colNames = map fst schema
+      strings = map (\name -> maybe "NULL" showValue (Map.lookup name r)) colNames
+   in intercalate ", " strings
+
+showSelectRes :: [String] -> Schema -> String
+showSelectRes result schema =
+  let header = intercalate ", " (map fst schema)
+      res = intercalate "\n" result
+   in header ++ "\n" ++ res
+
+selectTable :: String -> Maybe Cond -> Database -> (Database, String)
+selectTable name cond db = case Map.lookup name db of
+  Just (schema, rows) ->
+    let newRows = filter (evalCondition cond) rows
+        result = map (showRow schema) newRows
+     in (db, showSelectRes result schema)
+  Nothing -> (db, "FAILED, table with given name is not in database")
+
 applyCommand :: SQLCommand -> Database -> (Database, String)
 applyCommand cmd db = case cmd of
   Create name schema -> createTable name schema db
   Drop name -> dropTable name db
   Insert name values -> insertTable name values db
+  Select name cond -> selectTable name cond db
