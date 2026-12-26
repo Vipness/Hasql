@@ -3,7 +3,7 @@ import Data.Map (Map)
 import Data.Map qualified as Map
 
 data Value = Varchar String | Number Int | Boolean Bool
-  deriving (Show, Eq, Ord)
+  deriving (Show, Eq)
 
 type Row = Map String Value
 
@@ -74,9 +74,21 @@ insertTable name values db = case Map.lookup name db of
 applyOperator :: Operator -> Value -> Value -> Bool
 applyOperator op a b = case op of
   Equal -> a == b
-  NotEqual -> a /= b
-  Less -> a < b
-  Greater -> a > b
+  NotEqual -> case (a, b) of
+    (Varchar x, Varchar y) -> x /= y
+    (Number x, Number y) -> x /= y
+    (Boolean x, Boolean y) -> x /= y
+    _ -> False
+  Less -> case (a, b) of
+    (Varchar x, Varchar y) -> x < y
+    (Number x, Number y) -> x < y
+    (Boolean x, Boolean y) -> x < y
+    _ -> False
+  Greater -> case (a, b) of
+    (Varchar x, Varchar y) -> x > y
+    (Number x, Number y) -> x > y
+    (Boolean x, Boolean y) -> x > y
+    _ -> False
 
 evalCondition :: Maybe Cond -> Row -> Bool
 evalCondition cond row = case cond of
