@@ -22,7 +22,7 @@ data Operator = Equal | NotEqual | Less | Greater
 data Cond = Compare String Operator Value
   deriving (Show, Eq)
 
-data SQLCommand = Create String Schema | Drop String | Insert String [Value] | Select String (Maybe Cond)
+data SQLCommand = Create String Schema | Drop String | Insert String [Value] | Select String (Maybe Cond) | Delete String (Maybe Cond)
   deriving (Show, Eq)
 
 emptyDB :: Database
@@ -123,9 +123,19 @@ selectTable name cond db = case Map.lookup name db of
      in (db, showSelectRes result schema)
   Nothing -> (db, "FAILED, table with given name is not in database")
 
+deleteFrom :: String -> Maybe Cond -> Database -> (Database, String)
+deleteFrom name cond db = case Map.lookup name db of
+  Just (schema, rows) ->
+    let newRows = filter (\row -> not (evalCondition cond row)) rows
+        newTable = (schema, newRows)
+        numDeleted = show ((length rows) - (length newRows))
+     in (Map.insert name newTable db, "DONE, " ++ numDeleted ++ " rows deleted")
+  Nothing -> (db, "FAILED, table with given name is not in database")
+
 applyCommand :: SQLCommand -> Database -> (Database, String)
 applyCommand cmd db = case cmd of
   Create name schema -> createTable name schema db
   Drop name -> dropTable name db
   Insert name values -> insertTable name values db
   Select name cond -> selectTable name cond db
+  Delete name cond -> deleteFrom name cond db
